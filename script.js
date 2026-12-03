@@ -158,36 +158,6 @@ function askNext() {
     };
 
     window.speechSynthesis.speak(utterance);
-
-}
-
-function useFallbackVoice(qText, selectedGender) {
-    if (isFinished) return;
-    window.speechSynthesis.cancel();
-    let utterance = new SpeechSynthesisUtterance(qText);
-    utterance.lang = "ru-RU";
-
-    if (selectedGender == "male") {
-        utterance.pitch = 0.45; // Сильное понижение тона для отчетливого мужского звучания
-        utterance.rate = 0.92;
-    } else {
-        utterance.pitch = 1.15;
-        utterance.rate = 1.0;
-    }
-
-    utterance.onend = function() {
-        if (!isFinished) {
-            startAnswerPhase();
-        }
-    };
-
-    utterance.onerror = function() {
-        if (!isFinished) {
-            startAnswerPhase();
-        }
-    };
-
-    window.speechSynthesis.speak(utterance);
 }
 
 function startAnswerPhase() {
@@ -200,7 +170,6 @@ function startAnswerPhase() {
     startRandomTimer();
     startSilenceTracker();
 }
-
 function startSilenceTracker() {
     lastSpeechTime = Date.now();
     isPausedRightNow = false;
