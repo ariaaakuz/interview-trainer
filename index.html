@@ -54,13 +54,20 @@
             <button class="btn-red" onclick="stopAll()">Закончить</button>
         </div>
 
-        <!-- ЭКРАН 3: Итоги и подсчет слов -->
+       <!-- ЭКРАН 3: Итоги и подсчет слов -->
         <div id="screen-result" style="display: none;">
             <h2>Результаты тренировки</h2>
+
+            <div class="result-block">
+                <h3>Анализ пауз и заминок:</h3>
+                <p>Затянутых пауз (молчание дольше 3 сек.): <b id="pause-count">0</b></p>
+                <p>Общее время молчания: <b id="silence-time">0</b> сек.</p>
+                <p>Звуков-паразитов («эээ», «ммм», «ну»): <b id="filler-count">0</b></p>
+            </div>
             
             <div class="result-block">
                 <h3>Топ-5 самых частых слов:</h3>
-                <p><small>Посмотрите, нет ли здесь слов-паразитов и лишних повторов:</small></p>
+                <p><small>Посмотрите, нет ли здесь лишних повторов:</small></p>
                 <ol id="top-5-list"></ol>
             </div>
 
