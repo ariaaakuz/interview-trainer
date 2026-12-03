@@ -1,98 +1,140 @@
 body {
-    font-family: Arial, sans-serif;
-    background-color: #e9eef5;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    /* Красивая фоновая картинка с легким темным слоем, чтобы текст хорошо читался */
+    background-image: linear-gradient(rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.55)), 
+                      url("https://unsplash.com");
+    background-size: cover;        /* Картинка растягивается на весь экран */
+    background-position: center;   /* Картинка всегда по центру */
+    background-attachment: fixed;  /* Фон не двигается при прокрутке */
     margin: 0;
     padding: 20px;
 }
 
 .main-box {
-    background-color: white;
-    max-width: 600px;
-    margin: 30px auto;
-    padding: 25px;
-    border: 2px solid #b0c4de;
-    border-radius: 10px;
+    /* Слегка полупрозрачный белый фон основного окна */
+    background-color: rgba(255, 255, 255, 0.96);
+    max-width: 620px;
+    margin: 40px auto;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); /* Мягкая тень вокруг окна */
 }
 
 h1 {
     text-align: center;
-    color: #2c3e50;
-    font-size: 24px;
+    color: #1e3a8a;
+    font-size: 26px;
+    margin-bottom: 10px;
+}
+
+hr {
+    border: none;
+    height: 1px;
+    background-color: #cbd5e1;
+    margin-bottom: 20px;
 }
 
 select, textarea {
     width: 100%;
-    padding: 10px;
+    padding: 12px;
     font-size: 16px;
-    border: 1px solid #888;
-    border-radius: 5px;
+    border: 1px solid #94a3b8;
+    border-radius: 8px;
     box-sizing: border-box;
+    background-color: #f8fafc;
+}
+
+select:focus, textarea:focus {
+    outline: none;
+    border-color: #2563eb;
+    background-color: #ffffff;
 }
 
 button {
-    padding: 12px 20px;
+    padding: 12px 22px;
     font-size: 16px;
+    font-weight: bold;
     border: none;
-    border-radius: 5px;
+    border-radius: 8px;
     cursor: pointer;
     color: white;
     margin-right: 10px;
+    transition: 0.2s; /* Плавное изменение цвета при наведении */
 }
 
 .btn-green {
-    background-color: #28a745;
+    background-color: #16a34a;
     width: 100%;
 }
 
 .btn-green:hover {
-    background-color: #218838;
+    background-color: #15803d;
 }
 
 .btn-blue {
-    background-color: #007bff;
+    background-color: #2563eb;
+}
+
+.btn-blue:hover {
+    background-color: #1d4ed8;
 }
 
 .btn-red {
-    background-color: #dc3545;
+    background-color: #dc2626;
+}
+
+.btn-red:hover {
+    background-color: #b91c1c;
 }
 
 .info-line {
-    background-color: #f8f9fa;
-    padding: 10px;
-    border: 1px solid #ddd;
-    margin-bottom: 15px;
+    background-color: #f1f5f9;
+    padding: 12px 15px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    margin-bottom: 18px;
     font-size: 16px;
+    display: flex;
+    justify-content: space-between;
 }
 
 .timer-text {
-    color: #d9534f;
+    color: #dc2626;
 }
 
 .question-box {
-    background-color: #eef5ff;
-    padding: 15px;
-    border-left: 5px solid #007bff;
-    margin-bottom: 15px;
+    background-color: #eff6ff;
+    padding: 18px;
+    border-left: 5px solid #2563eb;
+    border-radius: 6px;
+    margin-bottom: 18px;
 }
 
 .speech-box {
-    background-color: #f9f9f9;
+    background-color: #f8fafc;
     padding: 15px;
-    border: 1px dashed #999;
-    min-height: 80px;
+    border: 1px dashed #64748b;
+    border-radius: 8px;
+    min-height: 85px;
 }
 
 .result-block {
-    background-color: #f4f6f9;
-    padding: 15px;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    margin-bottom: 15px;
+    background-color: #f8fafc;
+    padding: 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    margin-bottom: 16px;
+}
+
+.result-block h3 {
+    margin-top: 0;
+    color: #1e293b;
 }
 
 .text-output {
     background-color: white;
-    padding: 10px;
-    border: 1px solid #ddd;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
     line-height: 1.5;
 }
