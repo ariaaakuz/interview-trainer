@@ -29,6 +29,16 @@
                 <textarea id="my-questions-input" rows="5" placeholder="Расскажите о себе?&#10;Какие у вас сильные стороны?"></textarea>
             </div>
             <br><br>
+                        <p><b>Время на ответ:</b></p>
+            <select id="time-mode" onchange="checkCustomTime()">
+                <option value="random">Случайное (стресс-режим: 15–30 сек.)</option>
+                <option value="custom_time">Указать своё время в секундах</option>
+            </select>
+
+            <div id="custom-time-block" style="display: none;">
+                <p><b>Сколько секунд дать на один ответ?</b></p>
+                <input type="number" id="custom-seconds" value="30" min="5" max="300" style="width: 100%; padding: 12px; font-size: 16px; border: 1px solid #94a3b8; border-radius: 8px; box-sizing: border-box;">
+            </div>
             <button class="btn-green" onclick="startTest()">Начать тренировку</button>
         </div>
 
