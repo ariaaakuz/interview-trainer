@@ -30,7 +30,6 @@ let totalSilenceSeconds = 0;
 let longPausesCount = 0;
 let isPausedRightNow = false;
 
-// Безопасное подключение микрофона (чтобы сайт не ломался, если браузер блокирует речь)
 let SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
 
@@ -126,11 +125,12 @@ function askNext() {
 
     window.speechSynthesis.cancel();
     let voice = new SpeechSynthesisUtterance(qText);
-    voice.lang = "ru-RU";voice.onend = function() {
+    voice.lang = "ru-RU";
+
+    voice.onend = function() {
         startAnswerPhase();
     };
 
-    // Запасной запуск таймера на случай, если озвучка голосом не сработала в браузере
     voice.onerror = function() {
         startAnswerPhase();
     };
@@ -264,7 +264,9 @@ function showResults() {
     let limit = 5;
     if (sortableList.length < 5) {
         limit = sortableList.length;
-    }for (let i = 0; i < limit; i++) {
+    }
+
+    for (let i = 0; i < limit; i++) {
         let item = document.createElement("li");
         item.innerText = "Слово «" + sortableList[i][0] + "» — сказано " + sortableList[i][1] + " раз(а)";
         listElement.appendChild(item);
