@@ -83,6 +83,16 @@ function checkCustom() {
         block.style.display = "none";
     }
 }
+function checkCustomTime() {
+    let mode = document.getElementById("time-mode").value;
+    let timeBlock = document.getElementById("custom-time-block");
+    
+    if (mode == "custom_time") {
+        timeBlock.style.display = "block";
+    } else {
+        timeBlock.style.display = "none";
+    }
+}
 
 function startTest() {
     let choice = document.getElementById("prof-select").value;
@@ -167,8 +177,44 @@ function startAnswerPhase() {
     if (recognition) {
         try { recognition.start(); } catch(e) {}
     }
-    startRandomTimer();
+     startRandomTimer();
     startSilenceTracker();
+}
+  function startRandomTimer() {
+    let mode = document.getElementById("time-mode").value;
+    let seconds = 20;
+
+    if (mode == "custom_time") {
+        // Берем число секунд, которое ввел пользователь
+        let userSec = parseInt(document.getElementById("custom-seconds").value);
+        if (userSec > 0) {
+            seconds = userSec;
+        } else {
+            seconds = 20; // Защита на случай пустого поля
+        }
+    } else {
+        // Генерируем случайное время от 15 до 30 секунд
+        seconds = Math.floor(Math.random() * 16) + 15;
+    }
+
+    document.getElementById("timer").innerText = seconds;
+
+    timerId = setInterval(function() {
+        if (isFinished) {
+            clearInterval(timerId);
+            return;
+        }
+
+        seconds = seconds - 1;
+        document.getElementById("timer").innerText = seconds;
+
+        if (seconds <= 0) {
+            clearInterval(timerId);
+            clearInterval(silenceTimerId);
+            questionIndex = questionIndex + 1;
+            askNext();
+        }
+    }, 1000);
 }
 function startSilenceTracker() {
     lastSpeechTime = Date.now();
@@ -193,29 +239,6 @@ function startSilenceTracker() {
         }
     }, 1000);
 }
-
-function startRandomTimer() {
-    let seconds = Math.floor(Math.random() * 16) + 15;
-    document.getElementById("timer").innerText = seconds;
-
-    timerId = setInterval(function() {
-        if (isFinished) {
-            clearInterval(timerId);
-            return;
-        }
-
-        seconds = seconds - 1;
-        document.getElementById("timer").innerText = seconds;
-
-        if (seconds <= 0) {
-            clearInterval(timerId);
-            clearInterval(silenceTimerId);
-            questionIndex = questionIndex + 1;
-            askNext();
-        }
-    }, 1000);
-}
-
 function nextQuestion() {
     stopBotVoice();
     questionIndex = questionIndex + 1;
