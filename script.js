@@ -24,9 +24,6 @@ let timerId = null;
 let silenceTimerId = null;
 let allAnswersText = "";
 let currentAnswer = "";
-
-// Переменные для управления голосом и остановкой тренировки
-let currentAudio = null;
 let isFinished = false;
 
 let lastSpeechTime = 0;
@@ -34,6 +31,45 @@ let totalSilenceSeconds = 0;
 let longPausesCount = 0;
 let isPausedRightNow = false;
 
+// Загрузка системных голосов (на случай запасного режима)
+let availableVoices = [];
+function loadVoices() {
+    availableVoices = window.speechSynthesis.getVoices();
+}
+loadVoices();
+window.speechSynthesis.onvoiceschanged = loadVoices;
+
+function getBestSystemVoice(gender) {
+    let ruVoices = [];
+    for (let i = 0; i < availableVoices.length; i++) {
+        if (availableVoices[i].lang.includes("ru")) {
+            ruVoices.push(availableVoices[i]);
+        }
+    }
+
+    if (gender == "male") {
+        for (let i = 0; i < ruVoices.length; i++) {
+            let name = ruVoices[i].name.toLowerCase();
+            if (name.includes("dmitry") || name.includes("pavel") || name.includes("maxim") || name.includes("yuri") || name.includes("муж")) {
+                return ruVoices[i];
+            }
+        }
+    } else {
+        for (let i = 0; i < ruVoices.length; i++) {
+            let name = ruVoices[i].name.toLowerCase();
+            if (name.includes("svetlana") || name.includes("irina") || name.includes("milena") || name.includes("google") || name.includes("жен")) {
+                return ruVoices[i];
+            }
+        }
+    }
+
+    if (ruVoices.length > 0) {
+        return ruVoices[0];
+    }
+    return null;
+}
+
+// Подключение распознавания речи
 let SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
 
@@ -44,7 +80,7 @@ if (SpeechRecognition) {
     recognition.interimResults = true;
 
     recognition.onresult = function(event) {
-        if (isFinished) return; // Если уже нажали "Закончить", ничего не записываем
+        if (isFinished) return;
 
         lastSpeechTime = Date.now();
         isPausedRightNow = false;
@@ -65,13 +101,11 @@ if (SpeechRecognition) {
     };
 }
 
-// Функция полной остановки любого звука бота
+// Полная остановка любого звука бота
 function stopBotVoice() {
     window.speechSynthesis.cancel();
-    if (currentAudio != null) {
-        currentAudio.pause();
-        currentAudio.currentTime = 0;
-        currentAudio = null;
+    if (window.responsiveVoice) {
+        responsiveVoice.cancel();
     }
 }
 
@@ -104,7 +138,6 @@ function startTest() {
         currentQuestions = text.split("\n");
     }
 
-    // Сбрасываем все переменные и снимаем флаг завершения
     isFinished = false;
     questionIndex = 0;
     allAnswersText = "";
@@ -119,7 +152,7 @@ function startTest() {
 }
 
 function askNext() {
-    if (isFinished) return; // Защита: не задавать вопрос, если тренировка закончена
+    if (isFinished) return;
 
     clearInterval(timerId);
     clearInterval(silenceTimerId);
@@ -146,37 +179,61 @@ function askNext() {
     document.getElementById("status-text").innerText = "Бот читает вопрос...";
 
     let selectedGender = document.getElementById("voice-gender").value;
-    let voiceName = "Tatyana";
+    let voiceType = "Russian Female";
     if (selectedGender == "male") {
-        voiceName = "Maxim";
+        voiceType = "Russian Male";
     }
 
-    let audioUrl = "https://streamelements.com" + voiceName + "&text=" + encodeURIComponent(qText);
-    currentAudio = new Audio(audioUrl);
+    // Пробуем озвучить живым голосом ResponsiveVoice
+    if (window.responsiveVoice && responsiveVoice.voiceSupport()) {
+        responsiveVoice.speak(qText, voiceType, {
+            rate: 1.0,
+            onend: function() {
+                if (!isFinished) {
+                    startAnswerPhase();
+                }
+            },
+            onerror: function() {
+                useSystemVoice(qText, selectedGender);
+            }
+        });
+    } else {
+        useSystemVoice(qText, selectedGender);
+    }
+}
 
-    currentAudio.onended = function() {
+function useSystemVoice(qText, selectedGender) {
+    if (isFinished) return;
+    window.speechSynthesis.cancel();
+    let voice = new SpeechSynthesisUtterance(qText);
+    voice.lang = "ru-RU";
+
+    let chosenVoice = getBestSystemVoice(selectedGender);
+    if (chosenVoice != null) {
+        voice.voice = chosenVoice;
+    }
+
+    if (selectedGender == "male") {
+        voice.pitch = 0.75;
+        voice.rate = 0.96;
+    } else {
+        voice.pitch = 1.05;
+        voice.rate = 0.98;
+    }
+
+    voice.onend = function() {
         if (!isFinished) {
             startAnswerPhase();
         }
     };
 
-    currentAudio.onerror = function() {
-        if (isFinished) return;
-        window.speechSynthesis.cancel();
-        let fallbackVoice = new SpeechSynthesisUtterance(qText);
-        fallbackVoice.lang = "ru-RU";
-        if (selectedGender == "male") {
-            fallbackVoice.pitch = 0.6;
+    voice.onerror = function() {
+        if (!isFinished) {
+            startAnswerPhase();
         }
-        fallbackVoice.onend = function() {
-            if (!isFinished) {
-                startAnswerPhase();
-            }
-        };
-        window.speechSynthesis.speak(fallbackVoice);
     };
 
-    currentAudio.play();
+    window.speechSynthesis.speak(voice);
 }
 
 function startAnswerPhase() {
@@ -243,7 +300,7 @@ function nextQuestion() {
 }
 
 function stopAll() {
-    isFinished = true; // Ставим жесткий запрет на любые дальнейшие вопросы и таймеры
+    isFinished = true;
     stopBotVoice();
     clearInterval(timerId);
     clearInterval(silenceTimerId);
@@ -283,56 +340,46 @@ function showResults() {
     document.getElementById("final-text").innerText = allAnswersText;
 
     let cleanText = allAnswersText.toLowerCase();
-    cleanText = cleanText.replaceAll(".", "").replaceAll(",", "").replaceAll("!", "").replaceAll("?", "");
-
-    let wordsArray = cleanText.split(" ");
-    let wordCounts = {};
-    let totalFillers = 0;
-
-    for (let i = 0; i < wordsArray.length; i++) {
-        let word = wordsArray[i].trim();
-        if (word != "") {
-            if (fillerWords.includes(word)) {
-                totalFillers = totalFillers + 1;
-            }
-
-            if (wordCounts[word] == undefined) {
-                wordCounts[word] = 1;
-            } else {
-                wordCounts[word] = wordCounts[word] + 1;
-            }
-        }
-    }
-
-    document.getElementById("filler-count").innerText = totalFillers;
-
-    let sortableList = [];
-    for (let key in wordCounts) {
-        sortableList.push([key, wordCounts[key]]);
-    }
-
-    sortableList.sort(function(a, b) {
-        return b[1] - a[1];
-    });
-
-    let listElement = document.getElementById("top-5-list");
-    listElement.innerHTML = "";
-
-    let limit = 5;
-    if (sortableList.length < 5) {
-        limit = sortableList.length;
-    }
-
-    for (let i = 0; i < limit; i++) {
-        let item = document.createElement("li");
-        item.innerText = "Слово «" + sortableList[i][0] + "» — сказано " + sortableList[i][1] + " раз(а)";
-        listElement.appendChild(item);
-    }
+cleanText = cleanText.replaceAll(".", "").replaceAll(",", "").replaceAll("!", "").replaceAll("?", "");
+let wordsArray = cleanText.split(" ");
+let wordCounts = {};
+let totalFillers = 0;
+for (let i = 0; i < wordsArray.length; i++) {
+let word = wordsArray[i].trim();
+if (word != "") {
+if (fillerWords.includes(word)) {
+totalFillers = totalFillers + 1;
 }
-
+if (wordCounts[word] == undefined) {
+wordCounts[word] = 1;
+} else {
+wordCounts[word] = wordCounts[word] + 1;
+}
+}
+}
+document.getElementById("filler-count").innerText = totalFillers;
+let sortableList = [];
+for (let key in wordCounts) {
+sortableList.push([key, wordCounts[key]]);
+}
+sortableList.sort(function(a, b) {
+return b[1] - a[1];
+});
+let listElement = document.getElementById("top-5-list");
+listElement.innerHTML = "";
+let limit = 5;
+if (sortableList.length < 5) {
+limit = sortableList.length;
+}
+for (let i = 0; i < limit; i++) {
+let item = document.createElement("li");
+item.innerText = "Слово «" + sortableList[i][0] + "» — сказано " + sortableList[i][1] + " раз(а)";
+listElement.appendChild(item);
+}
+}
 function restart() {
-    isFinished = false;
-    stopBotVoice();
+isFinished = false;
+stopBotVoice();
 document.getElementById("screen-result").style.display = "none";
 document.getElementById("screen-start").style.display = "block";
 }
