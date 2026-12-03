@@ -1,49 +1,127 @@
-);
+// База готовых вопросов для разных профессий
+let questionsIT = [
+    "Расскажите о вашем самом интересном проекте в программировании.",
+    "Что вы делаете, если в коде возникла сложная ошибка?",
+    "Почему вы решили развиваться в сфере IT?"
+];
 
-    // Считаем, сколько раз встретилось каждое слово
-    let wordCounts = {};
-    for (let i = 0; i < wordsArray.length; i++) {
-        let word = wordsArray[i].trim();
-        if (word != "") {
-            if (wordCounts[word] == undefined) {
-                wordCounts[word] = 1;
-            } else {
-                wordCounts[word] = wordCounts[word] + 1;
-            }
+let questionsManager = [
+    "Как вы решаете споры и конфликты в команде?",
+    "Что делать, если команда не успевает сдать проект в срок?",
+    "Каким должен быть идеальный руководитель?"
+];
+
+let questionsGeneral = [
+    "Расскажите немного о себе и своих увлечениях.",
+    "Назовите ваши главные сильные стороны.",
+    "Кем вы видите себя через пять лет?"
+];
+
+// Список звуков и слов-паразитов, которые мы будем ловить отдельно
+let fillerWords = ["э", "ээ", "эээ", "м", "мм", "ммм", "а", "аа", "ааа", "ну", "типа", "короче", "как бы"];
+
+// Переменные для работы программы
+let currentQuestions = [];
+let questionIndex = 0;
+let timerId = null;
+let silenceTimerId = null;
+let allAnswersText = "";
+let currentAnswer = "";
+
+// Переменные для подсчета молчания
+let lastSpeechTime = 0;      // Когда последний раз было сказано слово
+let totalSilenceSeconds = 0; // Сколько всего секунд человек молчал
+let longPausesCount = 0;     // Сколько раз молчал дольше 3 секунд
+let isPausedRightNow = false;
+
+// Подключаем встроенное в браузер распознавание речи
+let SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = new SpeechRecognition();
+recognition.lang = "ru-RU";
+recognition.continuous = true;
+recognition.interimResults = true;
+
+// Когда микрофон слышит слова, записываем их и сбрасываем таймер тишины
+recognition.onresult = function(event) {
+    // Человек заговорил — обновляем время последней активности!
+    lastSpeechTime = Date.now();
+    isPausedRightNow = false;
+
+    let tempText = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) {
+            currentAnswer = currentAnswer + event.results[i][0].transcript + " ";
+        } else {
+            tempText = tempText + event.results[i][0].transcript;
         }
     }
+    document.getElementById("user-speech-live").innerText = currentAnswer + tempText;
+};
 
-    // Переводим в список для сортировки
-    let sortableList = [];
-    for (let key in wordCounts) {
-        sortableList.push([key, wordCounts[key]]);
-    }
+recognition.onerror = function(event) {
+    console.log("Ошибка распознавания: " + event.error);
+};
 
-    // Сортируем от большего к меньшему
-    sortableList.sort(function(a, b) {
-        return b[1] - a[1];
-    });
-
-    // Выводим первые 5 слов на экран
-    let listElement = document.getElementById("top-5-list");
-    listElement.innerHTML = "";
-
-    let limit = 5;
-    if (sortableList.length < 5) {
-        limit = sortableList.length;
-    }
-
-    for (let i = 0; i < limit; i++) {
-        let item = document.createElement("li");
-        item.innerText = "Слово «" + sortableList[i][0] + "» — сказано " + sortableList[i][1] + " раз(а)";
-        listElement.appendChild(item);
+// Показываем или прячем поле для своих вопросов
+function checkCustom() {
+    let choice = document.getElementById("prof-select").value;
+    let block = document.getElementById("my-questions-block");
+    
+    if (choice == "my_own") {
+        block.style.display = "block";
+    } else {
+        block.style.display = "none";
     }
 }
 
-// Кнопка "Попробовать еще раз"
-function restart() {
-    document.getElementById("screen-result").style.display = "none";
-    document.getElementById("screen-start").style.display = "block";return;
+// Начало собеседования
+function startTest() {
+    let choice = document.getElementById("prof-select").value;
+
+    if (choice == "it") {
+        currentQuestions = questionsIT;
+    } else if (choice == "manager") {
+        currentQuestions = questionsManager;
+    } else if (choice == "general") {
+        currentQuestions = questionsGeneral;
+    } else if (choice == "my_own") {
+        let text = document.getElementById("my-questions-input").value;
+        if (text.trim() == "") {
+            alert("Вы не ввели ни одного вопроса!");
+            return;
+        }
+        currentQuestions = text.split("\n");
+    }
+
+    // Обнуляем прошлые результаты и счетчики пауз
+    questionIndex = 0;
+    allAnswersText = "";
+    currentAnswer = "";
+    totalSilenceSeconds = 0;
+    longPausesCount = 0;
+
+    // Меняем экраны
+    document.getElementById("screen-start").style.display = "none";
+    document.getElementById("screen-interview").style.display = "block";
+
+    askNext();
+}
+
+// Функция задает вопрос и запускает озвучку
+function askNext() {
+    clearInterval(timerId);
+    clearInterval(silenceTimerId);
+    try { recognition.stop(); } catch(e) {}
+
+    // Сохраняем ответ на прошлый вопрос
+    if (currentAnswer != "") {
+        allAnswersText = allAnswersText + currentAnswer + ". ";
+        currentAnswer = "";
+    }
+
+    if (questionIndex >= currentQuestions.length) {
+        showResults();
+return;
     }
 
     let qText = currentQuestions[questionIndex];
@@ -157,7 +235,8 @@ function showResults() {
 
     let wordsArray = cleanText.split(" ");
     let wordCounts = {};
-    let totalFillers = 0; // Счетчик слов и звуков-паразитовfor (let i = 0; i < wordsArray.length; i++) {
+    let totalFillers = 0; // Счетчик слов и звуков-паразитов
+for (let i = 0; i < wordsArray.length; i++) {
         let word = wordsArray[i].trim();
         if (word != "") {
             // Проверяем, является ли слово звуком-паразитом из нашего списка
