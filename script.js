@@ -30,6 +30,49 @@ let totalSilenceSeconds = 0;
 let longPausesCount = 0;
 let isPausedRightNow = false;
 
+// Загружаем список всех доступных голосов в браузере
+let availableVoices = [];
+function loadVoices() {
+    availableVoices = window.speechSynthesis.getVoices();
+}
+loadVoices();
+window.speechSynthesis.onvoiceschanged = loadVoices;
+
+// Функция подбирает самый естественный русский голос (мужской или женский)
+function getBestRussianVoice(gender) {
+    let ruVoices = [];
+    for (let i = 0; i < availableVoices.length; i++) {
+        if (availableVoices[i].lang.includes("ru")) {
+            ruVoices.push(availableVoices[i]);
+        }
+    }
+
+    if (gender == "male") {
+        // Ищем известные мужские русские голоса (Dmitry, Pavel, Maxim, Yuri)
+        for (let i = 0; i < ruVoices.length; i++) {
+            let name = ruVoices[i].name.toLowerCase();
+            if (name.includes("dmitry") || name.includes("pavel") || name.includes("maxim") || name.includes("yuri") || name.includes("муж")) {
+                return ruVoices[i];
+            }
+        }
+    } else {
+        // Ищем известные естественные женские голоса (Svetlana, Irina, Milena, Google)
+        for (let i = 0; i < ruVoices.length; i++) {
+            let name = ruVoices[i].name.toLowerCase();
+            if (name.includes("svetlana") || name.includes("irina") || name.includes("milena") || name.includes("google") || name.includes("жен")) {
+                return ruVoices[i];
+            }
+        }
+    }
+
+    // Если точное имя не найдено, берем первый попавшийся русский голос
+    if (ruVoices.length > 0) {
+        return ruVoices[0];
+    }
+    return null;
+}
+
+// Подключаем распознавание речи
 let SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
 
@@ -126,6 +169,23 @@ function askNext() {
     window.speechSynthesis.cancel();
     let voice = new SpeechSynthesisUtterance(qText);
     voice.lang = "ru-RU";
+
+    // Применяем выбранный пол голоса и делаем интонацию более живой
+    let selectedGender = document.getElementById("voice-gender").value;
+    let chosenVoice = getBestRussianVoice(selectedGender);
+    
+    if (chosenVoice != null) {
+        voice.voice = chosenVoice;
+    }
+
+    // Если в системе нет отдельного мужского голоса, немного понижаем тон для мужского и делаем плавнее для женского
+    if (selectedGender == "male") {
+        voice.pitch = 0.85; // Более низкий, уверенный тембр
+        voice.rate = 0.96;  // Спокойный темп речи
+    } else {
+        voice.pitch = 1.05; // Мягкий, естественный тембр
+        voice.rate = 0.98;
+    }
 
     voice.onend = function() {
         startAnswerPhase();
@@ -255,25 +315,21 @@ function showResults() {
     }
 
     sortableList.sort(function(a, b) {
-        return b[1] - a[1];
-    });
-
-    let listElement = document.getElementById("top-5-list");
-    listElement.innerHTML = "";
-
-    let limit = 5;
-    if (sortableList.length < 5) {
-        limit = sortableList.length;
-    }
-
-    for (let i = 0; i < limit; i++) {
-        let item = document.createElement("li");
-        item.innerText = "Слово «" + sortableList[i][0] + "» — сказано " + sortableList[i][1] + " раз(а)";
-        listElement.appendChild(item);
-    }
+return b[1] - a[1];
+});
+let listElement = document.getElementById("top-5-list");
+listElement.innerHTML = "";
+let limit = 5;
+if (sortableList.length < 5) {
+limit = sortableList.length;
 }
-
+for (let i = 0; i < limit; i++) {
+let item = document.createElement("li");
+item.innerText = "Слово «" + sortableList[i][0] + "» — сказано " + sortableList[i][1] + " раз(а)";
+listElement.appendChild(item);
+}
+}
 function restart() {
-    document.getElementById("screen-result").style.display = "none";
-    document.getElementById("screen-start").style.display = "block";
+document.getElementById("screen-result").style.display = "none";
+document.getElementById("screen-start").style.display = "block";
 }
