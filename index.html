@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Тренажер для собеседований</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="main-box">
+        <h1>Тренажер речи для собеседований</h1>
+        <hr>
+
+        <!-- ЭКРАН 1: Выбор профессии или своих вопросов -->
+        <div id="screen-start">
+            <p>Выберите профессию из списка или напишите свои вопросы. Бот задаст их голосом, а таймер будет случайно вас перебивать.</p>
+            
+            <p><b>Кем вы хотите работать?</b></p>
+            <select id="prof-select" onchange="checkCustom()">
+                <option value="it">Программист / IT</option>
+                <option value="manager">Менеджер</option>
+                <option value="general">Общие вопросы для всех</option>
+                <option value="my_own">Написать свои вопросы</option>
+            </select>
+
+            <div id="my-questions-block" style="display: none;">
+                <p><b>Введите ваши вопросы (каждый с новой строчки):</b></p>
+                <textarea id="my-questions-input" rows="5" placeholder="Расскажите о себе?&#10;Какие у вас сильные стороны?"></textarea>
+            </div>
+
+            <br><br>
+            <button class="btn-green" onclick="startTest()">Начать тренировку</button>
+        </div>
+
+        <!-- ЭКРАН 2: Процесс собеседования -->
+        <div id="screen-interview" style="display: none;">
+            <div class="info-line">
+                <span id="q-number">Вопрос 1 из 3</span> | 
+                <span class="timer-text">Осталось времени: <b id="timer">0</b> сек.</span>
+            </div>
+
+            <div class="question-box">
+                <p id="status-text" style="color: blue;">Бот читает вопрос...</p>
+                <h2 id="question-text">Здесь будет вопрос</h2>
+            </div>
+
+            <div class="speech-box">
+                <p><small>Текст вашей речи (распознается автоматически):</small></p>
+                <p id="user-speech-live">...</p>
+            </div>
+
+            <br>
+            <button class="btn-blue" onclick="nextQuestion()">Следующий вопрос</button>
+            <button class="btn-red" onclick="stopAll()">Закончить</button>
+        </div>
+
+        <!-- ЭКРАН 3: Итоги и подсчет слов -->
+        <div id="screen-result" style="display: none;">
+            <h2>Результаты тренировки</h2>
+            
+            <div class="result-block">
+                <h3>Топ-5 самых частых слов:</h3>
+                <p><small>Посмотрите, нет ли здесь слов-паразитов и лишних повторов:</small></p>
+                <ol id="top-5-list"></ol>
+            </div>
+
+            <div class="result-block">
+                <h3>Весь текст ваших ответов:</h3>
+                <p id="final-text" class="text-output"></p>
+            </div>
+
+            <br>
+            <button class="btn-green" onclick="restart()">Попробовать еще раз</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
