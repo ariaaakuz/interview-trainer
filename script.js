@@ -25,54 +25,15 @@ let silenceTimerId = null;
 let allAnswersText = "";
 let currentAnswer = "";
 
+// Переменные для управления голосом и остановкой тренировки
+let currentAudio = null;
+let isFinished = false;
+
 let lastSpeechTime = 0;
 let totalSilenceSeconds = 0;
 let longPausesCount = 0;
 let isPausedRightNow = false;
 
-// Загружаем список всех доступных голосов в браузере
-let availableVoices = [];
-function loadVoices() {
-    availableVoices = window.speechSynthesis.getVoices();
-}
-loadVoices();
-window.speechSynthesis.onvoiceschanged = loadVoices;
-
-// Функция подбирает самый естественный русский голос (мужской или женский)
-function getBestRussianVoice(gender) {
-    let ruVoices = [];
-    for (let i = 0; i < availableVoices.length; i++) {
-        if (availableVoices[i].lang.includes("ru")) {
-            ruVoices.push(availableVoices[i]);
-        }
-    }
-
-    if (gender == "male") {
-        // Ищем известные мужские русские голоса (Dmitry, Pavel, Maxim, Yuri)
-        for (let i = 0; i < ruVoices.length; i++) {
-            let name = ruVoices[i].name.toLowerCase();
-            if (name.includes("dmitry") || name.includes("pavel") || name.includes("maxim") || name.includes("yuri") || name.includes("муж")) {
-                return ruVoices[i];
-            }
-        }
-    } else {
-        // Ищем известные естественные женские голоса (Svetlana, Irina, Milena, Google)
-        for (let i = 0; i < ruVoices.length; i++) {
-            let name = ruVoices[i].name.toLowerCase();
-            if (name.includes("svetlana") || name.includes("irina") || name.includes("milena") || name.includes("google") || name.includes("жен")) {
-                return ruVoices[i];
-            }
-        }
-    }
-
-    // Если точное имя не найдено, берем первый попавшийся русский голос
-    if (ruVoices.length > 0) {
-        return ruVoices[0];
-    }
-    return null;
-}
-
-// Подключаем распознавание речи
 let SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
 
@@ -83,6 +44,8 @@ if (SpeechRecognition) {
     recognition.interimResults = true;
 
     recognition.onresult = function(event) {
+        if (isFinished) return; // Если уже нажали "Закончить", ничего не записываем
+
         lastSpeechTime = Date.now();
         isPausedRightNow = false;
 
@@ -97,9 +60,71 @@ if (SpeechRecognition) {
         document.getElementById("user-speech-live").innerText = currentAnswer + tempText;
     };
 
+    recognition.onerror = function(event) {
+        console.log("Ошибка микрофона: " + event.error);
+    };
+}
+
+// Функция полной остановки любого звука бота
+function stopBotVoice() {
+    window.speechSynthesis.cancel();
+    if (currentAudio != null) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        currentAudio = null;
+    }
+}
+
+function checkCustom() {
+    let choice = document.getElementById("prof-select").value;
+    let block = document.getElementById("my-questions-block");
+    
+    if (choice == "my_own") {
+        block.style.display = "block";
+    } else {
+        block.style.display = "none";
+    }
+}
+
+function startTest() {
+    let choice = document.getElementById("prof-select").value;
+
+    if (choice == "it") {
+        currentQuestions = questionsIT;
+    } else if (choice == "manager") {
+        currentQuestions = questionsManager;
+    } else if (choice == "general") {
+        currentQuestions = questionsGeneral;
+    } else if (choice == "my_own") {
+        let text = document.getElementById("my-questions-input").value;
+        if (text.trim() == "") {
+            alert("Вы не ввели ни одного вопроса!");
+            return;
+        }
+        currentQuestions = text.split("\n");
+    }
+
+    // Сбрасываем все переменные и снимаем флаг завершения
+    isFinished = false;
+    questionIndex = 0;
+    allAnswersText = "";
+    currentAnswer = "";
+    totalSilenceSeconds = 0;
+    longPausesCount = 0;
+
+    document.getElementById("screen-start").style.display = "none";
+    document.getElementById("screen-interview").style.display = "block";
+
+    askNext();
+}
+
 function askNext() {
+    if (isFinished) return; // Защита: не задавать вопрос, если тренировка закончена
+
     clearInterval(timerId);
     clearInterval(silenceTimerId);
+    stopBotVoice();
+
     if (recognition) {
         try { recognition.stop(); } catch(e) {}
     }
@@ -120,96 +145,42 @@ function askNext() {
     document.getElementById("user-speech-live").innerText = "Ждите, бот говорит...";
     document.getElementById("status-text").innerText = "Бот читает вопрос...";
 
-    // Определяем выбранный пол голоса
     let selectedGender = document.getElementById("voice-gender").value;
-    
-    // Выбираем живой нейросетевой голос: Tatyana (женский) или Maxim (мужской)
     let voiceName = "Tatyana";
     if (selectedGender == "male") {
         voiceName = "Maxim";
     }
 
-    // Формируем ссылку на живую озвучку текста
     let audioUrl = "https://streamelements.com" + voiceName + "&text=" + encodeURIComponent(qText);
-    let audio = new Audio(audioUrl);
+    currentAudio = new Audio(audioUrl);
 
-    // Когда живой голос договорил — включаем микрофон и таймер
-    audio.onended = function() {
-        startAnswerPhase();
+    currentAudio.onended = function() {
+        if (!isFinished) {
+            startAnswerPhase();
+        }
     };
 
-    // Если вдруг нет интернета, включаем запасной встроенный голос браузера
-    audio.onerror = function() {
+    currentAudio.onerror = function() {
+        if (isFinished) return;
         window.speechSynthesis.cancel();
         let fallbackVoice = new SpeechSynthesisUtterance(qText);
         fallbackVoice.lang = "ru-RU";
         if (selectedGender == "male") {
-            fallbackVoice.pitch = 0.6; // Сильно понижаем тон для мужского эффекта
+            fallbackVoice.pitch = 0.6;
         }
         fallbackVoice.onend = function() {
-            startAnswerPhase();
+            if (!isFinished) {
+                startAnswerPhase();
+            }
         };
         window.speechSynthesis.speak(fallbackVoice);
     };
 
-    audio.play();
-}
-function askNext() {
-    clearInterval(timerId);
-    clearInterval(silenceTimerId);
-    if (recognition) {
-        try { recognition.stop(); } catch(e) {}
-    }
-
-    if (currentAnswer != "") {
-        allAnswersText = allAnswersText + currentAnswer + ". ";
-        currentAnswer = "";
-    }
-
-    if (questionIndex >= currentQuestions.length) {
-        showResults();
-        return;
-    }
-
-    let qText = currentQuestions[questionIndex];
-    document.getElementById("q-number").innerText = "Вопрос " + (questionIndex + 1) + " из " + currentQuestions.length;
-    document.getElementById("question-text").innerText = qText;
-    document.getElementById("user-speech-live").innerText = "Ждите, бот говорит...";
-    document.getElementById("status-text").innerText = "Бот читает вопрос...";
-
-    window.speechSynthesis.cancel();
-    let voice = new SpeechSynthesisUtterance(qText);
-    voice.lang = "ru-RU";
-
-    // Применяем выбранный пол голоса и делаем интонацию более живой
-    let selectedGender = document.getElementById("voice-gender").value;
-    let chosenVoice = getBestRussianVoice(selectedGender);
-    
-    if (chosenVoice != null) {
-        voice.voice = chosenVoice;
-    }
-
-    // Если в системе нет отдельного мужского голоса, немного понижаем тон для мужского и делаем плавнее для женского
-    if (selectedGender == "male") {
-        voice.pitch = 0.85; // Более низкий, уверенный тембр
-        voice.rate = 0.96;  // Спокойный темп речи
-    } else {
-        voice.pitch = 1.05; // Мягкий, естественный тембр
-        voice.rate = 0.98;
-    }
-
-    voice.onend = function() {
-        startAnswerPhase();
-    };
-
-    voice.onerror = function() {
-        startAnswerPhase();
-    };
-
-    window.speechSynthesis.speak(voice);
+    currentAudio.play();
 }
 
 function startAnswerPhase() {
+    if (isFinished) return;
     document.getElementById("status-text").innerText = "Говорите! Время пошло:";
     document.getElementById("user-speech-live").innerText = "";
     if (recognition) {
@@ -224,6 +195,11 @@ function startSilenceTracker() {
     isPausedRightNow = false;
 
     silenceTimerId = setInterval(function() {
+        if (isFinished) {
+            clearInterval(silenceTimerId);
+            return;
+        }
+
         let secondsSilent = Math.floor((Date.now() - lastSpeechTime) / 1000);
 
         if (secondsSilent >= 3) {
@@ -243,6 +219,11 @@ function startRandomTimer() {
     document.getElementById("timer").innerText = seconds;
 
     timerId = setInterval(function() {
+        if (isFinished) {
+            clearInterval(timerId);
+            return;
+        }
+
         seconds = seconds - 1;
         document.getElementById("timer").innerText = seconds;
 
@@ -256,13 +237,14 @@ function startRandomTimer() {
 }
 
 function nextQuestion() {
-    window.speechSynthesis.cancel();
+    stopBotVoice();
     questionIndex = questionIndex + 1;
     askNext();
 }
 
 function stopAll() {
-    window.speechSynthesis.cancel();
+    isFinished = true; // Ставим жесткий запрет на любые дальнейшие вопросы и таймеры
+    stopBotVoice();
     clearInterval(timerId);
     clearInterval(silenceTimerId);
     if (recognition) {
@@ -271,11 +253,14 @@ function stopAll() {
     
     if (currentAnswer != "") {
         allAnswersText = allAnswersText + currentAnswer;
+        currentAnswer = "";
     }
     showResults();
 }
 
 function showResults() {
+    isFinished = true;
+    stopBotVoice();
     clearInterval(timerId);
     clearInterval(silenceTimerId);
     if (recognition) {
@@ -291,6 +276,7 @@ function showResults() {
     if (allAnswersText.trim() == "") {
         document.getElementById("final-text").innerText = "Вы ничего не сказали или микрофон не сработал.";
         document.getElementById("filler-count").innerText = "0";
+        document.getElementById("top-5-list").innerHTML = "";
         return;
     }
 
@@ -326,21 +312,24 @@ function showResults() {
     }
 
     sortableList.sort(function(a, b) {
-return b[1] - a[1];
-});
-let listElement = document.getElementById("top-5-list");
-listElement.innerHTML = "";
-let limit = 5;
-if (sortableList.length < 5) {
-limit = sortableList.length;
+        return b[1] - a[1];
+    });
+
+    let listElement = document.getElementById("top-5-list");
+    listElement.innerHTML = "";
+
+    let limit = 5;
+    if (sortableList.length < 5) {
+        limit = sortableList.length;
+    }
+
+    for (let i = 0; i < limit; i++) {
+        let item = document.createElement("li");
+        item.innerText = "Слово «" + sortableList[i][0] + "» — сказано " + sortableList[i][1] + " раз(а)";
+        listElement.appendChild(item);
+    }
 }
-for (let i = 0; i < limit; i++) {
-let item = document.createElement("li");
-item.innerText = "Слово «" + sortableList[i][0] + "» — сказано " + sortableList[i][1] + " раз(а)";
-listElement.appendChild(item);
-}
-}
+
 function restart() {
-document.getElementById("screen-result").style.display = "none";
-document.getElementById("screen-start").style.display = "block";
-}
+    isFinished = false;
+    stopBotVoice();
