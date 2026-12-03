@@ -141,33 +141,24 @@ function askNext() {
     document.getElementById("question-text").innerText = qText;
     document.getElementById("user-speech-live").innerText = "Ждите, бот говорит...";
     document.getElementById("status-text").innerText = "Бот читает вопрос...";
+    window.speechSynthesis.cancel();
+    let utterance = new SpeechSynthesisUtterance(qText);
+    utterance.lang = "ru-RU";
 
-    let selectedGender = document.getElementById("voice-gender").value;
-    
-    // Выбираем живого диктора: oksana (женский) или filipp (мужской)
-    let speaker = "oksana";
-    if (selectedGender == "male") {
-        speaker = "filipp";
-    }
-
-    // Формируем прямую ссылку на генерацию живой речи
-    let url = "https://yandex.net" + encodeURIComponent(qText) + "&lang=ru_RU&format=mp3&speaker=" + speaker;
-    currentAudio = new Audio(url);
-
-    currentAudio.onended = function() {
+    utterance.onend = function() {
         if (!isFinished) {
             startAnswerPhase();
         }
     };
 
-    // Запасной вариант, если внешний аудио-поток заблокирован браузером
-    currentAudio.onerror = function() {
-        useFallbackVoice(qText, selectedGender);
+    utterance.onerror = function() {
+        if (!isFinished) {
+            startAnswerPhase();
+        }
     };
 
-    currentAudio.play().catch(function() {
-        useFallbackVoice(qText, selectedGender);
-    });
+    window.speechSynthesis.speak(utterance);
+
 }
 
 function useFallbackVoice(qText, selectedGender) {
