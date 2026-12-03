@@ -339,47 +339,56 @@ function showResults() {
 
     document.getElementById("final-text").innerText = allAnswersText;
 
-    let cleanText = allAnswersText.toLowerCase();
-cleanText = cleanText.replaceAll(".", "").replaceAll(",", "").replaceAll("!", "").replaceAll("?", "");
-let wordsArray = cleanText.split(" ");
-let wordCounts = {};
-let totalFillers = 0;
-for (let i = 0; i < wordsArray.length; i++) {
-let word = wordsArray[i].trim();
-if (word != "") {
-if (fillerWords.includes(word)) {
-totalFillers = totalFillers + 1;
+    let cleanText = cleanText.replaceAll(".", "").replaceAll(",", "").replaceAll("!", "").replaceAll("?", "");
+
+    let wordsArray = cleanText.split(" ");
+    let wordCounts = {};
+    let totalFillers = 0;
+
+    for (let i = 0; i < wordsArray.length; i++) {
+        let word = wordsArray[i].trim();
+        if (word != "") {
+            if (fillerWords.includes(word)) {
+                totalFillers = totalFillers + 1;
+            }
+
+            if (wordCounts[word] == undefined) {
+                wordCounts[word] = 1;
+            } else {
+                wordCounts[word] = wordCounts[word] + 1;
+            }
+        }
+    }
+
+    document.getElementById("filler-count").innerText = totalFillers;
+
+    let sortableList = [];
+    for (let key in wordCounts) {
+        sortableList.push([key, wordCounts[key]]);
+    }
+
+    sortableList.sort(function(a, b) {
+        return b[1] - a[1];
+    });
+
+    let listElement = document.getElementById("top-5-list");
+    listElement.innerHTML = "";
+
+    let limit = 5;
+    if (sortableList.length < 5) {
+        limit = sortableList.length;
+    }
+
+    for (let i = 0; i < limit; i++) {
+        let item = document.createElement("li");
+        item.innerText = "Слово «" + sortableList[i][0] + "» — сказано " + sortableList[i][1] + " раз(а)";
+        listElement.appendChild(item);
+    }
 }
-if (wordCounts[word] == undefined) {
-wordCounts[word] = 1;
-} else {
-wordCounts[word] = wordCounts[word] + 1;
-}
-}
-}
-document.getElementById("filler-count").innerText = totalFillers;
-let sortableList = [];
-for (let key in wordCounts) {
-sortableList.push([key, wordCounts[key]]);
-}
-sortableList.sort(function(a, b) {
-return b[1] - a[1];
-});
-let listElement = document.getElementById("top-5-list");
-listElement.innerHTML = "";
-let limit = 5;
-if (sortableList.length < 5) {
-limit = sortableList.length;
-}
-for (let i = 0; i < limit; i++) {
-let item = document.createElement("li");
-item.innerText = "Слово «" + sortableList[i][0] + "» — сказано " + sortableList[i][1] + " раз(а)";
-listElement.appendChild(item);
-}
-}
+
 function restart() {
-isFinished = false;
-stopBotVoice();
-document.getElementById("screen-result").style.display = "none";
-document.getElementById("screen-start").style.display = "block";
+    isFinished = false;
+    stopBotVoice();
+    document.getElementById("screen-result").style.display = "none";
+    document.getElementById("screen-start").style.display = "block";
 }
