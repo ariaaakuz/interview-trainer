@@ -333,3 +333,6 @@ function showResults() {
 function restart() {
     isFinished = false;
     stopBotVoice();
+document.getElementById("screen-result").style.display = "none";
+document.getElementById("screen-start").style.display = "block";
+}
