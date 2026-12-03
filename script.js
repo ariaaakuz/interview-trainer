@@ -97,52 +97,63 @@ if (SpeechRecognition) {
         document.getElementById("user-speech-live").innerText = currentAnswer + tempText;
     };
 
-    recognition.onerror = function(event) {
-        console.log("Ошибка микрофона: " + event.error);
-    };
-}
+function askNext() {
+    clearInterval(timerId);
+    clearInterval(silenceTimerId);
+    if (recognition) {
+        try { recognition.stop(); } catch(e) {}
+    }
 
-function checkCustom() {
-    let choice = document.getElementById("prof-select").value;
-    let block = document.getElementById("my-questions-block");
+    if (currentAnswer != "") {
+        allAnswersText = allAnswersText + currentAnswer + ". ";
+        currentAnswer = "";
+    }
+
+    if (questionIndex >= currentQuestions.length) {
+        showResults();
+        return;
+    }
+
+    let qText = currentQuestions[questionIndex];
+    document.getElementById("q-number").innerText = "Вопрос " + (questionIndex + 1) + " из " + currentQuestions.length;
+    document.getElementById("question-text").innerText = qText;
+    document.getElementById("user-speech-live").innerText = "Ждите, бот говорит...";
+    document.getElementById("status-text").innerText = "Бот читает вопрос...";
+
+    // Определяем выбранный пол голоса
+    let selectedGender = document.getElementById("voice-gender").value;
     
-    if (choice == "my_own") {
-        block.style.display = "block";
-    } else {
-        block.style.display = "none";
+    // Выбираем живой нейросетевой голос: Tatyana (женский) или Maxim (мужской)
+    let voiceName = "Tatyana";
+    if (selectedGender == "male") {
+        voiceName = "Maxim";
     }
-}
 
-function startTest() {
-    let choice = document.getElementById("prof-select").value;
+    // Формируем ссылку на живую озвучку текста
+    let audioUrl = "https://streamelements.com" + voiceName + "&text=" + encodeURIComponent(qText);
+    let audio = new Audio(audioUrl);
 
-    if (choice == "it") {
-        currentQuestions = questionsIT;
-    } else if (choice == "manager") {
-        currentQuestions = questionsManager;
-    } else if (choice == "general") {
-        currentQuestions = questionsGeneral;
-    } else if (choice == "my_own") {
-        let text = document.getElementById("my-questions-input").value;
-        if (text.trim() == "") {
-            alert("Вы не ввели ни одного вопроса!");
-            return;
+    // Когда живой голос договорил — включаем микрофон и таймер
+    audio.onended = function() {
+        startAnswerPhase();
+    };
+
+    // Если вдруг нет интернета, включаем запасной встроенный голос браузера
+    audio.onerror = function() {
+        window.speechSynthesis.cancel();
+        let fallbackVoice = new SpeechSynthesisUtterance(qText);
+        fallbackVoice.lang = "ru-RU";
+        if (selectedGender == "male") {
+            fallbackVoice.pitch = 0.6; // Сильно понижаем тон для мужского эффекта
         }
-        currentQuestions = text.split("\n");
-    }
+        fallbackVoice.onend = function() {
+            startAnswerPhase();
+        };
+        window.speechSynthesis.speak(fallbackVoice);
+    };
 
-    questionIndex = 0;
-    allAnswersText = "";
-    currentAnswer = "";
-    totalSilenceSeconds = 0;
-    longPausesCount = 0;
-
-    document.getElementById("screen-start").style.display = "none";
-    document.getElementById("screen-interview").style.display = "block";
-
-    askNext();
+    audio.play();
 }
-
 function askNext() {
     clearInterval(timerId);
     clearInterval(silenceTimerId);
